@@ -1,116 +1,116 @@
-# TokenFootprint — ontwerp
+# TokenFootprint — design
 
-Werktitel. Datum: 2026-12-01.
+Date: 2026-12-01.
 
-Markering: **[besloten]** = door Job gekozen in het gesprek. **[voorstel]** = keuze van Claude, nog niet door Job bevestigd.
+Markers: **[decided]** = chosen by the author in the design conversation. **[proposal]** = a choice made by Claude that the author did not explicitly confirm.
 
-## Waarom
+## Why
 
-Job wil zich bewuster worden van de milieu-impact van zijn eigen AI-gebruik, en de app uitdelen aan collega's die dat ook willen. [besloten] Het is een persoonlijk hulpmiddel, geen rapportage- of teamtool.
+The author wants to become more aware of the environmental impact of their own AI usage, and to hand the app to colleagues who want the same. [decided] It is a personal tool, not a reporting or team tool.
 
-Inspiratie: [PokeTokenBar](https://github.com/chattymin/PokeTokenBar), een macOS-menubalk-app die lokale AI-logs leest en tokens telt. Wij vervangen de Pokémon-laag door een schatting van energie, CO2 en water.
+Inspiration: [PokeTokenBar](https://github.com/chattymin/PokeTokenBar), a macOS menu bar app that reads local AI logs and counts tokens. This app replaces the Pokémon layer with an estimate of energy, CO₂ and water.
 
-## Doelen
+## Goals
 
-- In de menubalk altijd één getal zien (standaard CO2 van vandaag). [voorstel]
-- Bij een klik: energie, CO2 en water voor vandaag / week / maand, elk met een bandbreedte laag–midden–hoog, plus tastbare vergelijkingen en een verloop over 7 dagen.
-- De waardes achter de aannames zijn makkelijk te tweaken via een config-bestand. [besloten]
-- De app voelt native op macOS. [besloten]
-- Collega's kunnen de app zonder ontwikkelomgeving installeren.
+- Always see one number in the menu bar (CO₂ of today by default). [proposal]
+- On click: energy, CO₂ and water for today / week / month, each with a low–mid–high range, plus tangible comparisons and a 7-day trend.
+- The values behind the assumptions are easy to tweak through a config file. [decided]
+- The app feels native on macOS. [decided]
+- Colleagues can install the app without a development environment.
 
-## Geen doel (nu)
+## Non-goals (for now)
 
-- Cijfers van collega's onderling zien of vergelijken; geen server, geen accounts.
-- Export of rapportage.
-- Andere tools dan Claude Code en OpenCode/OpenChamber (dus geen Codex, Cursor, Gemini CLI …). Een volgende bron past in dezelfde interface.
-- Native uiterlijk op Windows en Linux. Die krijgen een eenvoudig Material-scherm.
-- Training van modellen en productie van hardware meerekenen. De app vermeldt dat dit er niet in zit.
-- Ondertekenen/notariseren via een Apple Developer-account.
+- Seeing or comparing each other's numbers; no server, no accounts.
+- Export or reporting.
+- Tools other than Claude Code and OpenCode/OpenChamber (so no Codex, Cursor, Gemini CLI …). A further source fits the same interface.
+- A native look on Windows and Linux. Those get a simple Material screen.
+- Counting model training and hardware manufacturing. The app states that these are not included.
+- Signing or notarizing through an Apple Developer account.
 
-## Wat het nooit mag worden
+## What it must never become
 
-- **Schijnprecisie**: nooit één getal zonder bandbreedte in het detailscherm; overal staat "schatting".
-- **Zelf een verbruiker**: geen continu zwaar pollen; de app moet in rust vrijwel niets doen.
-- **Data naar buiten**: de app doet geen enkele netwerkaanroep.
+- **False precision**: never a single number without a range in the detail screen; "estimate" is stated everywhere.
+- **A consumer itself**: no continuous heavy polling; at rest the app must do next to nothing.
+- **Data leaving the machine**: the app makes no network calls at all.
 
-## Randvoorwaarden
+## Constraints
 
-- Flutter desktop (stable, 3.50 staat lokaal via FVM). [besloten: Flutter]
-- macOS 14+ is het hoofdplatform; de meeste collega's werken op macOS. [besloten]
-- Bouwen en testen gebeurt alleen op macOS. Voor Windows en Linux geldt "niet in de weg zitten": alleen pakketten die alle drie de platforms ondersteunen, en het Material-scherm wordt echt gebouwd. Of het daar compileert en werkt wordt nu niet gecontroleerd; er komt geen CI. [voorstel]
-- De macOS-app draait zonder App Sandbox, anders kan hij `~/.claude` niet lezen. Daardoor is de Mac App Store geen optie.
+- Flutter desktop (stable; 3.50 through FVM). [decided: Flutter]
+- macOS 14+ is the main platform; most colleagues work on macOS. [decided]
+- Building and testing happens on macOS only. For Windows and Linux the rule is "don't get in the way": only packages that support all three platforms, and the Material screen is really built. Whether it compiles and works there is not checked; there is no CI. [proposal]
+- The macOS app runs without the App Sandbox, otherwise it cannot read `~/.claude`. That rules out the Mac App Store.
 
-## Aanpakken
+## Approaches
 
-| | Aanpak | Afweging |
+| | Approach | Trade-off |
 |---|---|---|
-| A | Per platform een eigen UI-laag (`macos_ui`, `fluent_ui`, Yaru) | Overal native; drie schermen bouwen waarvan twee niet te testen |
-| B | Cupertino op Mac, Material elders | Minste werk; voelt op Mac als een iPhone-app |
-| **C** | `macos_ui` op Mac, logica strikt gescheiden van UI, eenvoudig Material-scherm op Windows/Linux | Mac meteen goed; later doorgroeien naar A kost alleen een extra UI-laag |
+| A | A separate UI layer per platform (`macos_ui`, `fluent_ui`, Yaru) | Native everywhere; three screens to build, two of which cannot be tested |
+| B | Cupertino on Mac, Material elsewhere | Least work; feels like an iPhone app on a Mac |
+| **C** | `macos_ui` on Mac, logic strictly separated from UI, a simple Material screen on Windows/Linux | Mac is right from the start; growing into A later only costs an extra UI layer |
 
-**Gekozen: C** [besloten], omdat de meeste collega's op macOS werken.
+**Chosen: C** [decided], because most colleagues work on macOS.
 
-## Ontwerp
+## Design
 
-### Opbouw
+### Structure
 
-Drie lagen, waarvan alleen de bovenste platform-specifiek is:
+Three layers, of which only the top one is platform specific:
 
-1. **Bronnen** (`UsageSource`): leest logs en levert tokenregels `{tijdstip, model, input, output, cache_write, cache_read}`.
-2. **Rekenlaag**: puur Dart, geen Flutter-afhankelijkheid. Tokens + config → energie, CO2, water in drie scenario's.
-3. **UI**: tray-icoon + popover. `macos_ui` op macOS, Material elders.
+1. **Sources** (`UsageSource`): read logs and deliver token records `{time, model, input, output, cache_write, cache_read}`.
+2. **Calculation**: pure Dart, no Flutter dependency. Tokens + config → energy, CO₂ and water in three scenarios.
+3. **UI**: tray icon + popover. `macos_ui` on macOS, Material elsewhere.
 
-### Bron: Claude Code
+### Source: Claude Code
 
-- Leest `~/.claude/projects/**/*.jsonl` (op Windows `%USERPROFILE%\.claude\projects`).
-- Telt alleen regels met `type: "assistant"` en een `message.usage`. Gebruikt `message.model`, `timestamp` en uit `usage`: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`.
-- Dedupliceert op `message.id` (dezelfde boodschap komt meerdere keren voor in de logs).
-- Incrementeel: per bestand wordt de gelezen byte-positie onthouden; alleen nieuwe regels worden verwerkt.
-- Verversen: bij openen van de popover, en verder elke 60 seconden een goedkope controle op gewijzigde bestanden. [voorstel]
-- Onleesbare regels worden overgeslagen, nooit een crash.
+- Reads `~/.claude/projects/**/*.jsonl` (on Windows `%USERPROFILE%\.claude\projects`).
+- Counts only lines with `type: "assistant"` and a `message.usage`. Uses `message.model`, `timestamp` and from `usage`: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`.
+- Deduplicates on `message.id` (the same message appears several times in the logs).
+- Incremental: the byte position read so far is remembered per file; only new lines are processed.
+- Refresh: when the popover opens, and otherwise a cheap check for changed files every 60 seconds. [proposal]
+- Unreadable lines are skipped; never a crash.
 
-### Bron: OpenCode en OpenChamber [besloten: meenemen]
+### Source: OpenCode and OpenChamber [decided: include]
 
-OpenChamber is een schil om OpenCode: het start een eigen OpenCode-server en heeft geen eigen gebruiksdatabase. Op Jobs machine komt al het gebruik van beide in dezelfde database terecht, dus één lezer dekt beide. De app kan ze daardoor niet van elkaar onderscheiden en toont ze samen als "OpenCode".
+OpenChamber is a shell around OpenCode: it starts its own OpenCode server and has no usage database of its own. All usage of both ends up in the same database, so one reader covers both. The app cannot tell them apart and shows them together as "OpenCode". (This was concluded from OpenChamber having no database of its own, not proven by experiment.)
 
-- Leest `~/.local/share/opencode/opencode.db` (SQLite), strikt alleen-lezen. De database is groot (2,7 GB bij Job) en wordt tijdens gebruik beschreven; de app mag hem nooit blokkeren of wijzigen.
-- Tabel `message`, kolom `data` (JSON). Telt alleen `role: "assistant"`. Gebruikt `modelID`, `providerID`, `time.created` en `tokens`: `input`, `output`, `reasoning`, `cache.read`, `cache.write`.
-- `reasoning` telt mee als output-tokens. [voorstel]
-- Berichten worden tijdens het genereren bijgewerkt: de app houdt per `message.id` de laatste stand bij en haalt alleen rijen op met een nieuwere `time_updated` dan de vorige keer.
-- De eerste keer worden alle berichten gelezen (bij Job ca. 35.000 rijen; dat duurt enkele seconden) en gebeurt buiten de UI-thread.
-- Ontbreekt de database, dan is de bron simpelweg leeg.
+- Reads `~/.local/share/opencode/opencode.db` (SQLite), strictly read-only. The database can be large (several GB) and is written to during use; the app must never lock or change it.
+- Table `message`, column `data` (JSON). Counts only `role: "assistant"`. Uses `modelID`, `providerID`, `time.created` and `tokens`: `input`, `output`, `reasoning`, `cache.read`, `cache.write`.
+- `reasoning` counts as output tokens. [proposal]
+- Messages are updated while they are generated: the app keeps the latest state per `message.id` and only fetches rows with a newer `time_updated` than last time.
+- The first time, all messages are read (tens of thousands of rows; this takes a few seconds), off the UI thread.
+- If the database is missing, the source is simply empty.
 
-Gevolg voor de config: via OpenCode gebruikt Job ook Gemini- en GPT-modellen (via GitHub Copilot), en modelnamen wijken af van die in Claude Code (`claude-opus-4.6` tegenover `claude-opus-4-6`). De config krijgt dus ook regels voor Gemini- en GPT-families en de patronen moeten beide schrijfwijzen dekken.
+Consequence for the config: OpenCode is also used with Gemini and GPT models (through GitHub Copilot), and model names differ from those in Claude Code (`claude-opus-4.6` versus `claude-opus-4-6`). The config therefore also has entries for the Gemini and GPT families, and the patterns must cover both spellings.
 
-### Opslag
+### Storage
 
-De app bewaart **tokens per dag per bron per model**, niet de uitgerekende impact. Zo rekent een aangepaste config ook de hele historie opnieuw door. Opslag is één JSON-bestand in de app-data-map, met daarnaast de leespositie per logbestand en de al getelde `message.id`'s voor de deduplicatie. [voorstel]
+The app stores **tokens per day per source per model**, not the calculated impact. That way a changed config also recalculates all history. Storage is one JSON file in the app data folder, together with the read position per log file and the `message.id`s already counted for deduplication. [proposal; replaced during the build, see below]
 
-Week en maand zijn kalenderperiodes in lokale tijd (week begint op maandag). [voorstel]
+Week and month are calendar periods in local time (the week starts on Monday). [proposal]
 
-### Rekenlaag
+### Calculation
 
-Per scenario (laag / midden / hoog):
+Per scenario (low / mid / high):
 
 ```
-energie_Wh = Σ per model, per tokensoort:  tokens / 1000 × Wh_per_1k[model][soort]
-energie_totaal = energie_Wh × PUE
-CO2_g   = energie_totaal_kWh × stroomnet_gCO2_per_kWh
-water_L = energie_kWh (zonder PUE) × water_koeling_L_per_kWh
-        + energie_totaal_kWh × water_stroomopwekking_L_per_kWh
+energy_Wh    = Σ per model, per token kind:  tokens / 1000 × Wh_per_1k[model][kind]
+energy_total = energy_Wh × PUE
+CO2_g        = energy_total_kWh × grid_gCO2_per_kWh
+water_L      = energy_kWh (without PUE) × cooling_water_L_per_kWh
+             + energy_total_kWh × water_for_electricity_L_per_kWh
 ```
 
-Modellen worden gematcht op patroon (bijv. `claude-opus-*`), met een `default` voor onbekende modellen. Onbekende modellen worden in het aannames-scherm genoemd.
+Models are matched by pattern (e.g. `claude-opus-*`), with a `default` for unknown models. Unknown models are listed on the assumptions screen.
 
-### Config-bestand
+### Config file
 
-- Formaat: **YAML**, omdat er commentaar met bronvermelding bij elke waarde kan staan. [voorstel]
-- De app levert een standaardbestand mee. Bij de eerste start wordt dat gekopieerd naar een vaste plek voor de gebruiker (macOS: `~/Library/Application Support/TokenFootprint/factors.yaml`).
-- In de popover opent "Aannames…" een scherm met de huidige waardes (alleen-lezen) en een knop "Open config-bestand" die het in de standaard-editor opent. Bewerken gebeurt in het bestand, niet in de app. [voorstel]
-- De app laadt het bestand opnieuw zodra het wijzigt. Bij een fout in het bestand blijven de laatste geldige waardes actief en toont de app een melding met de regel waar het misgaat.
-- Collega's kunnen een aangepast bestand simpelweg aan elkaar doorgeven.
+- Format: **YAML**, because each value can carry a comment with its source. [proposal]
+- The app ships a default file. On first start it is copied to a fixed place for the user (macOS: `~/Library/Application Support/TokenFootprint/factors.yaml`).
+- In the popover, "Assumptions…" opens a screen with the current values (read-only) and a button "Open config file" that opens it in the default editor. Editing happens in the file, not in the app. [proposal]
+- The app reloads the file as soon as it changes. If the file contains an error, the last valid values stay active and the app shows a message with the line where it goes wrong.
+- Colleagues can simply pass a tweaked file to each other.
 
-Schets van de inhoud:
+Sketch of the contents (the shape changed during the build, see below):
 
 ```yaml
 version: 1
@@ -118,7 +118,7 @@ scenarios: [low, mid, high]
 
 models:
   - match: "claude-opus-*"
-    wh_per_1k_tokens:          # bron: …
+    wh_per_1k_tokens:          # source: …
       input:       { low: …, mid: …, high: … }
       output:      { low: …, mid: …, high: … }
       cache_write: { low: …, mid: …, high: … }
@@ -140,58 +140,66 @@ equivalents:
   kettle_boil_wh: …
 ```
 
-### Scherm
+### Screen
 
 ```
 ┌──────────────────────────────────┐
-│  Vandaag   Week   Maand          │
+│  Today   Week   Month            │
 │                                  │
-│  ⚡ 0,42 kWh      (0,15 – 1,1)   │
+│  ⚡ 0.42 kWh      (0.15 – 1.1)   │
 │  ☁️ 118 g CO2     (40 – 310)     │
-│  💧 0,9 L water   (0,3 – 2,4)    │
+│  💧 0.9 L water   (0.3 – 2.4)    │
 │                                  │
-│  ≈ 0,7 km autorijden             │
-│  ≈ 4 glazen water                │
+│  ≈ 0.7 km by car                 │
+│  ≈ 4 glasses of water            │
 │                                  │
-│  ▁▂▅▃▇▂▁  afgelopen 7 dagen      │
+│  ▁▂▅▃▇▂▁  last 7 days            │
 │                                  │
 │  Claude Code 62% · OpenCode 38%  │
 │                                  │
-│  Aannames…            Afsluiten  │
+│  Assumptions…              Quit  │
 └──────────────────────────────────┘
 ```
 
-- De verdeling per tool is het aandeel in de CO2 van de gekozen periode. [voorstel]
+- The split per tool is the share in the CO₂ of the chosen period. [proposal]
+- The large number is the mid scenario; the range follows it.
+- Units scale along (Wh/kWh, g/kg, mL/L).
+- The menu bar number is configurable: CO₂, energy or water of today. [proposal]
+- No Dock icon on macOS; the app lives in the menu bar only.
+- Launch at login can be switched on. [proposal]
+- Language: Dutch and English, following the system. [proposal]
+- Light and dark follow the system.
 
-- Het grote getal is scenario "midden", de bandbreedte staat erachter.
-- Eenheden schalen mee (Wh/kWh, g/kg, mL/L).
-- Het menubalk-getal is instelbaar: CO2, energie of water van vandaag. [voorstel]
-- Geen Dock-icoon op macOS; de app leeft alleen in de menubalk.
-- Start bij inloggen is aan te zetten. [voorstel]
-- Taal: Nederlands en Engels, volgt het systeem. [voorstel]
-- Licht en donker volgen het systeem.
+### Handing out to colleagues
 
-### Uitdelen aan collega's
+A script builds a release `.app` and zips it. The app is not notarized, so colleagues have to allow it the first time through System Settings → Privacy & Security → "Open Anyway" (or remove the quarantine flag with `xattr`). The README explains this. [proposal]
 
-Een script bouwt een release-`.app` en zipt die. De app is niet genotariseerd, dus collega's moeten hem de eerste keer vrijgeven via Systeeminstellingen → Privacy en beveiliging → "Open toch" (of de quarantaine-vlag verwijderen met `xattr`). De README legt dit uit. [voorstel]
+## Left to the builder
 
-## Aan de bouwer
+- **Default values in the config**: these must be backed by public sources (research on energy per token, PUE and water reports of data centres, CO₂ intensity of grids). Each value gets a source line as a comment. Where no per-model source exists, values are scaled by model size and that is stated honestly. The author reviews the values afterwards.
+- Choice of packages for tray, window position, file watching and launch at login.
+- Exact placement of the popover under the menu bar icon.
+- Tests: unit tests for the parser (including dedup and broken lines), the calculation and loading/validating the config.
 
-- **Standaardwaardes in de config**: deze moeten onderbouwd worden met openbare bronnen (onderzoek naar energie per token, PUE- en waterrapportages van datacenters, CO2-intensiteit van stroomnetten). Elke waarde krijgt een bronregel als commentaar. Waar geen bron per model bestaat, wordt geschaald op modelgrootte en wordt dat er eerlijk bij gezet. Job loopt de waardes daarna na.
-- Keuze van pakketten voor tray, vensterpositie, bestandsbewaking en start-bij-inloggen.
-- Precieze plaatsing van de popover onder het menubalk-icoon.
-- Tests: unit-tests voor de parser (incl. dedup en kapotte regels), de rekenlaag en het laden/valideren van de config.
+## Deviations during the build
 
-## Afwijkingen tijdens de bouw
+- **Storage**: SQLite instead of one JSON file, with one row per message. Repeated log lines and updated messages then count once by construction.
+- **Config**: per model only the energy per 1,000 output tokens, plus one shared set of weights (`token_weights`) for input, cache write and cache read. No source gives those ratios per model, and the file is shorter and easier to tweak this way.
+- **OpenCode**: newer versions store messages in the table `session_message` instead of `message`. The reader reads both; migrated messages have the same id in both and count once.
+- **Packages**: `nativeapi` (tray, window, launch at login) instead of `tray_manager` and `window_manager`; the current versions of those are a thin layer over `nativeapi`.
+- **Read access**: the app sandbox is off, and the engine is started explicitly at launch because the window starts hidden.
 
-- **Opslag**: SQLite in plaats van één JSON-bestand, met één rij per bericht. Daarmee tellen herhaalde logregels en bijgewerkte berichten vanzelf één keer.
-- **Config**: per model alleen de energie per 1.000 output-tokens, plus één gedeelde set gewichten (`token_weights`) voor input, cache-write en cache-read. Geen bron geeft die verhoudingen per model, en zo is het bestand korter en makkelijker te tweaken.
-- **OpenCode**: nieuwere versies bewaren berichten in de tabel `session_message` in plaats van `message`. De lezer leest beide; gemigreerde berichten hebben in beide hetzelfde id en tellen één keer.
-- **Pakketten**: `nativeapi` (tray, venster, start bij inloggen) in plaats van `tray_manager` en `window_manager`; de huidige versies daarvan zijn een dunne laag over `nativeapi`.
-- **Leesrechten**: de app-sandbox staat uit, en de engine wordt bij het starten expliciet gestart omdat het venster verborgen begint.
+## Added after the first version
 
-## Toegevoegd na de eerste versie
+- The overview shows the number of tokens in the period, with input, output and cache (read plus written) listed separately.
+- The comparisons are ladders per metric in `equivalents` (`energy`, `co2`, `water`): the app shows the largest step that fits at least once. The old single values (`car_co2_g_per_km` and so on) are ignored; if a ladder is missing, the built-in one applies.
+- The window is 340×560 instead of 340×500.
+- One selected metric applies everywhere: clicking the Energy, CO₂ or Water row sets it for the bar chart and the menu bar. It is the same setting as "Show in menu bar" on the assumptions screen.
+- Hovering a bar in the chart highlights it and shows its day and value in the heading.
 
-- Het overzicht toont het aantal tokens in de periode, met input, output en cache (gelezen plus geschreven) apart.
-- De vergelijkingen zijn ladders per grootheid in `equivalents` (`energy`, `co2`, `water`): de app toont de grootste stap die minstens één keer past. De oude losse waardes (`car_co2_g_per_km` en dergelijke) worden genegeerd; ontbreekt een ladder, dan gelden de ingebouwde.
-- Het venster is 340×560 in plaats van 340×500.
+## Known limitations
+
+- The low–high range is very wide by design, because all low and all high assumptions are stacked.
+- The weight of cache-read tokens dominates the result and has not been measured anywhere; it is derived from price ratios.
+- Some default values were taken from search-result snippets rather than read on the source page; each value in `assets/factors.yaml` names its source.
+- Windows and Linux have never been built or tested.

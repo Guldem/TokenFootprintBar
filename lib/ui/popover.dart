@@ -54,7 +54,11 @@ class _PopoverState extends State<Popover> {
     final ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
     final style = _Style(
       body: kit.baseText(context).copyWith(
-          fontSize: 13, color: ink.withValues(alpha: 0.85), height: 1.3),
+          fontSize: 13,
+          color: ink.withValues(alpha: 0.85),
+          height: 1.3,
+          fontFamilyFallback: const ['Apple Color Emoji', 'Segoe UI Emoji',
+              'Noto Color Emoji']),
       secondary: ink.withValues(alpha: 0.55),
       hairline: ink.withValues(alpha: 0.12),
       accent: kit.accent(context),

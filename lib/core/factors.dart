@@ -67,28 +67,28 @@ Equivalent pickEquivalent(List<Equivalent> ladder, double value) {
 /// Used when the config file has no ladder (files from before ladders
 /// existed). Keep in sync with `assets/factors.yaml`; a test checks this.
 const defaultEnergyEquivalents = [
-  Equivalent('💡', 0.15, 'minuten een ledlamp aan', 'minutes of an LED bulb'),
-  Equivalent('📱', 15, 'keer je telefoon opladen', 'phone charges'),
+  Equivalent('💡', 0.13, 'minuten een ledlamp aan', 'minutes of an LED bulb'),
+  Equivalent('📱', 20, 'keer je telefoon opladen', 'phone charges'),
   Equivalent('🫖', 110, 'liter water koken', 'litres of water boiled'),
-  Equivalent('🧺', 900, 'wasbeurten', 'laundry loads'),
-  Equivalent('🏠', 7500, 'dagen stroom voor een huishouden',
+  Equivalent('🧺', 700, 'wasbeurten', 'laundry loads'),
+  Equivalent('🏠', 6700, 'dagen stroom voor een huishouden',
       'days of electricity for a household'),
-  Equivalent('🏘️', 2700000, 'jaar stroom voor een huishouden',
+  Equivalent('🏘️', 2430000, 'jaar stroom voor een huishouden',
       'years of electricity for a household'),
 ];
 const defaultCo2Equivalents = [
-  Equivalent('🚶', 0.163, 'meter autorijden', 'metres by car'),
-  Equivalent('🚗', 163, 'km autorijden', 'km by car'),
-  Equivalent('🛣️', 81500, 'autoritten Amsterdam–Parijs',
+  Equivalent('🚶', 0.19, 'meter autorijden', 'metres by car'),
+  Equivalent('🚗', 190, 'km autorijden', 'km by car'),
+  Equivalent('🛣️', 95000, 'autoritten Amsterdam–Parijs',
       'car trips Amsterdam–Paris'),
-  Equivalent('✈️', 900000, 'vluchten Amsterdam–New York',
+  Equivalent('✈️', 920000, 'vluchten Amsterdam–New York',
       'flights Amsterdam–New York'),
 ];
 const defaultWaterEquivalents = [
   Equivalent('🥄', 0.005, 'theelepels water', 'teaspoons of water'),
   Equivalent('🥛', 0.2, 'glazen water', 'glasses of water'),
   Equivalent('🪣', 10, 'emmers water', 'buckets of water'),
-  Equivalent('🛁', 150, 'badkuipen', 'bathtubs'),
+  Equivalent('🛁', 140, 'badkuipen', 'bathtubs'),
   Equivalent('🚛', 30000, 'tankwagens', 'tank trucks'),
   Equivalent('🏊', 2500000, 'olympische zwembaden', 'Olympic swimming pools'),
 ];

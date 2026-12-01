@@ -1,56 +1,145 @@
+<div align="center">
+
+<img src="macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_128.png" width="96" alt="TokenFootprint icon">
+
 # TokenFootprint
 
-Een menubalk-app die schat hoeveel energie, CO₂ en water je AI-codeertools verbruiken. De app leest alleen lokale logbestanden en maakt geen netwerkverbinding.
+**See what your AI coding costs the planet, right in your menu bar.**
 
-Ondersteunde tools:
+TokenFootprint reads the local logs of your AI coding tools and estimates the
+energy, CO₂ and water behind your tokens.
 
-- **Claude Code**: `~/.claude/projects/**/*.jsonl`
-- **OpenCode en OpenChamber**: `~/.local/share/opencode/opencode.db` (beide schrijven naar dezelfde database en zijn niet van elkaar te onderscheiden)
+<img src="docs/images/demo.gif" width="440" alt="Switching between today, week and month, hovering the bar chart, picking a metric and opening the assumptions">
 
-## Het zijn schattingen
+</div>
 
-Geen enkele aanbieder publiceert het energieverbruik per token. Alle waardes zijn afgeleid uit openbare bronnen en de onzekerheid is groot: tussen het lage en het hoge scenario zit al snel een factor 100 of meer. Lees het getal als een orde van grootte. Training van modellen en productie van hardware tellen niet mee.
+## Features
 
-## Installeren (macOS 14 of nieuwer)
+- **Lives in the menu bar.** Today's estimate is always visible; click the leaf for the details.
+- **Energy, CO₂ and water** for today, this week and this month, each with a low–high range.
+- **Your tokens**, split into input, output and cache, so you can see what the estimate is based on.
+- **Comparisons that grow with you**, from teaspoons of water to Olympic swimming pools.
+- **Every assumption is yours to change** in one commented YAML file. Saving it recalculates all history.
+- **Private by design.** The app only reads local files and never connects to the network.
+- **Native on macOS**, in light and dark, in English and Dutch.
 
-1. Pak `TokenFootprint-macos.zip` uit en sleep `TokenFootprint.app` naar Programma's.
-2. De app is niet door Apple genotariseerd. Open hem één keer, kies daarna in Systeeminstellingen → Privacy en beveiliging voor "Open toch". Of verwijder de quarantaine-vlag:
+<div align="center">
+<img src="docs/images/overview-light.png" width="265" alt="Overview in light mode">
+<img src="docs/images/overview-dark.png" width="265" alt="Overview in dark mode">
+<img src="docs/images/assumptions-light.png" width="265" alt="Assumptions screen">
+</div>
 
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/TokenFootprint.app
-   ```
+<sub>The images use made-up demo data and are rendered by `tool/make_demo_gif.sh`; the desktop around the window is an illustration.</sub>
 
-3. Het blaadje verschijnt in de menubalk. Klik erop voor het overzicht; rechtsklik voor een menu met Stop.
+## Supported tools
 
-## Aannames aanpassen
+| Tool | Read from |
+|---|---|
+| Claude Code | `~/.claude/projects/**/*.jsonl` |
+| OpenCode and OpenChamber | `~/.local/share/opencode/opencode.db` |
 
-Alle aannames staan in één bestand met de bron bij elke waarde:
+OpenCode and OpenChamber write to the same database, so the app shows them together as "OpenCode".
+
+## Install
+
+Requires macOS 14 or later.
+
+1. Download `TokenFootprint-macos.zip` from the [latest release](https://github.com/Guldem/TokenFootprintBar/releases/latest).
+2. Unzip it and drag `TokenFootprint.app` to your Applications folder.
+3. Open the app. macOS will refuse the first time, because the app is not notarized by Apple.
+4. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+5. Open the app again. The leaf appears in the menu bar.
+
+Prefer the terminal? This replaces steps 3 to 5:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/TokenFootprint.app
+```
+
+```bash
+open /Applications/TokenFootprint.app
+```
+
+To start the app automatically, click the leaf, choose **Assumptions…** and switch on **Launch at login**.
+
+### Build it yourself
+
+You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or later and Xcode.
+
+```bash
+git clone git@github.com:Guldem/TokenFootprintBar.git
+```
+
+```bash
+cd TokenFootprintBar
+```
+
+```bash
+./tool/build_macos.sh
+```
+
+The app is then in `build/macos/Build/Products/Release/` and a zip for sharing in `dist/`.
+
+### Uninstall
+
+Quit the app (right-click the leaf → Quit), delete it from Applications and remove its data:
+
+```bash
+rm -r ~/Library/Application\ Support/TokenFootprint
+```
+
+## Using it
+
+| | |
+|---|---|
+| **Period** | Today, Week (from Monday) or Month (calendar month). |
+| **Tokens** | All tokens in the period, split into input, output and cache. |
+| **Energy, CO₂, water** | The large number is the mid scenario; the low–high range is next to it. Click a row to show that metric in the bar chart and in the menu bar. |
+| **Comparisons** | Lines such as "≈ 3 buckets of water". The app picks the largest comparison that fits at least once. |
+| **Bar chart** | The last 7 days. Hover a bar to see its day and value. |
+| **Right-click the leaf** | A menu with Open and Quit. |
+
+## These are estimates
+
+No provider publishes energy use per token. Every value is derived from public sources and the uncertainty is large: the low and high scenarios can differ by a factor of 1,000. Read the number as an order of magnitude, not a measurement.
+
+Not included: model training and hardware manufacturing.
+
+Where every value comes from, how much to trust it and what was left out is written up in **[Assumptions and sources](docs/assumptions.md)**. In short: the data-centre and grid values come from provider reports and government statistics and are solid; the energy per token is the weak part.
+
+## Change the assumptions
+
+All assumptions live in one file, with the source next to each value:
 
 ```
 ~/Library/Application Support/TokenFootprint/factors.yaml
 ```
 
-Open het via Aannames… → Open config-bestand. Na opslaan rekent de app meteen alles opnieuw door, ook de historie. Bij een fout in het bestand blijven de laatste geldige waardes actief en meldt de app wat er mis is. Verwijder het bestand om bij de volgende start de standaardwaardes terug te krijgen.
+Open it with **Assumptions… → Open config file**. When you save, the app recalculates everything at once, including history. If the file contains an error, the last valid values stay active and the app tells you what is wrong. Delete the file to get the defaults back on the next start.
 
-De berekening per scenario (laag / midden / hoog):
+The calculation per scenario (low / mid / high):
 
 ```
-gewogen tokens = output + input × w_input + cache_write × w_cache_write + cache_read × w_cache_read
-IT-energie     = gewogen tokens / 1000 × Wh per 1.000 output-tokens van het model
-energie        = IT-energie × PUE
-CO₂            = energie × CO₂-intensiteit van het stroomnet
-water          = IT-energie × koelwater per kWh + energie × water voor stroomopwekking per kWh
+weighted tokens = output + input × w_input + cache_write × w_cache_write + cache_read × w_cache_read
+IT energy       = weighted tokens / 1000 × Wh per 1,000 output tokens of the model
+energy          = IT energy × PUE
+CO₂             = energy × CO₂ intensity of the grid
+water           = IT energy × cooling water per kWh + energy × water for electricity generation per kWh
 ```
 
-Het overzicht toont ook het aantal tokens in de periode (input, output en cache), zodat je ziet waar de schatting op rust.
+What you can change:
 
-De vergelijkingen ("≈ 3 emmers water") groeien mee met het verbruik: per grootheid staat onder `equivalents` een ladder van klein naar groot, en de app toont de grootste stap die minstens één keer past. Stappen toevoegen of aanpassen kan in hetzelfde bestand. Een config-bestand van vóór deze ladders blijft werken en krijgt de ingebouwde ladders.
+| Section | What it holds |
+|---|---|
+| `models` | Wh per 1,000 output tokens per model family, matched by pattern (`*opus*`), with a `default` for unknown models |
+| `token_weights` | How much an input, cache-write or cache-read token costs relative to an output token |
+| `datacenter` | PUE and cooling water per kWh |
+| `grid` | CO₂ and water per kWh of electricity |
+| `equivalents` | The comparison ladders per metric; add your own steps |
 
-Bij codeertools bestaat het grootste deel van de tokens uit cache-reads. `token_weights.cache_read` heeft daardoor de meeste invloed op de uitkomst, en juist die waarde is nergens gemeten.
+With coding tools, most tokens are cache reads. `token_weights.cache_read` therefore has the most influence on the result, and it has only been measured on small open models.
 
-## Ontwikkelen
-
-Flutter 3.50 of nieuwer.
+## Development
 
 ```bash
 flutter test
@@ -60,28 +149,28 @@ flutter test
 flutter run -d macos
 ```
 
-```bash
-./tool/build_macos.sh
-```
+Set `TOKENFOOTPRINT_SHOW=1` in the environment to open the window right after launch. `./tool/make_demo_gif.sh` re-renders the README images (needs ffmpeg).
 
-Het laatste commando maakt `dist/TokenFootprint-macos.zip` om uit te delen. Met `TOKENFOOTPRINT_SHOW=1` in de omgeving opent het venster vanzelf na het starten. `TOKENFOOTPRINT_SHOTS=<map> flutter test test/popover_test.dart` schrijft afbeeldingen van elk scherm weg.
-
-Opbouw:
-
-| Map | Inhoud |
+| Folder | Contents |
 |---|---|
-| `lib/core` | Rekenlaag, config en opslag; puur Dart |
-| `lib/sources` | Eén lezer per tool. Een nieuwe tool: implementeer `UsageSource` en voeg hem toe in `sync.dart` |
-| `lib/ui` | Eén gedeelde opmaak (`popover.dart`) met per platform een set bedieningselementen (`Kit`) |
-| `lib/app` | Controller, tray-icoon en venster |
-| `assets/factors.yaml` | Standaardwaardes met bronnen |
+| `lib/core` | Calculation, config and storage; pure Dart |
+| `lib/sources` | One reader per tool. For a new tool, implement `UsageSource` and add it in `sync.dart` |
+| `lib/ui` | One shared layout (`popover.dart`) with a set of controls per platform (`Kit`) |
+| `lib/app` | Controller, tray icon and window |
+| `assets/factors.yaml` | Default values with sources |
 
-De app bewaart per bericht de tokens in een eigen SQLite-bestand (`usage.sqlite` naast de config). De logs van de tools zelf worden alleen gelezen.
+The app stores the tokens per message in its own SQLite file (`usage.sqlite` next to the config). The tools' own logs are only read.
 
-## Windows en Linux
+The design and the decisions behind it are in [docs/2026-12-01-tokenfootprint-design.md](docs/2026-12-01-tokenfootprint-design.md).
 
-De code is platformonafhankelijk opgezet en heeft een Material-scherm voor deze platforms, maar is daar nooit gebouwd of getest.
+### Windows and Linux
 
-## Licentie
+The code is set up to be platform independent and has a Material screen for these platforms, but it has never been built or tested there.
 
-MIT, zie [LICENSE](LICENSE).
+## Credits
+
+Inspired by [PokeTokenBar](https://github.com/chattymin/PokeTokenBar).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

@@ -5,119 +5,147 @@
 # is also accepted and then applies to all three.
 #
 # No AI provider publishes energy per token. Everything under `models` and
-# `token_weights` is derived or extrapolated from per-query figures. Treat the
-# result as an order of magnitude, not a measurement.
+# `token_weights` is derived or extrapolated from published per-query figures
+# and lab measurements on small open models. Treat the result as an order of
+# magnitude, not a measurement.
 #
 # Not included: training the models and manufacturing the hardware.
+#
+# Where each value comes from, and how sure it is: docs/assumptions.md
+# Sources last checked: 2026-12-01.
 
 version: 1
 
-# IT energy in Wh per 1,000 OUTPUT tokens, before data-centre overhead.
-# The first matching pattern wins. `*` is a wildcard, case is ignored.
+# IT energy in Wh per 1,000 OUTPUT tokens, BEFORE data-centre overhead (the
+# app multiplies by `datacenter.pue`). The first matching pattern wins.
+# `*` is a wildcard, case is ignored.
 #
-# How the scenarios were chosen:
-#   low  - EcoLogits' bottom-up GPU model: ~0.1-0.3 Wh/1k for large models.
-#          https://ecologits.ai/latest/methodology/llm_inference/
-#   mid  - Epoch AI: 0.3 Wh per 500 output tokens = 0.6 Wh/1k for a GPT-4o-class
-#          model; Google (0.24 Wh) and OpenAI (0.34 Wh) per-query figures land
-#          at 0.5-1.1 Wh/1k if a query is 300-500 output tokens (assumption).
-#          https://epoch.ai/gradient-updates/how-much-energy-does-chatgpt-use
-#          https://arxiv.org/abs/2508.15734
-#   high - Jegham et al., "How Hungry is AI?": ~3 Wh/1k for Claude 3.7 Sonnet
-#          and GPT-4.1 (latency-based, already includes overhead).
-#          https://arxiv.org/html/2505.09598v6
-# Smaller and larger tiers are scaled from the Sonnet-class row using API price
-# ratios. That scaling is an extrapolation, not a measurement.
+# Sonnet-class row (also the default):
+#   low  0.1 - EcoLogits' bottom-up GPU model, ~0.1 Wh/1k for a 100B-parameter
+#              model. https://ecologits.ai/latest/methodology/llm_inference/
+#   mid  0.5 - Epoch AI: 0.3 Wh per 500-token GPT-4o answer = 0.6 Wh/1k
+#              including ~15 % overhead, so ~0.5 without.
+#              https://epoch.ai/gradient-updates/how-much-energy-does-chatgpt-use
+#   high 2.6 - Jegham et al. v6: Claude 3.7 Sonnet, 2.99 Wh for 1k in / 1k out
+#              including PUE 1.14, so 2.6 without.
+#              https://arxiv.org/abs/2505.09598
+# Other rows:
+#   haiku / gemini flash - 1/3 of Sonnet-class, by API price ratio (assumption).
+#              Haiku's high stays 2.6: Jegham et al. found Claude 3.5 Haiku no
+#              cheaper than Sonnet.
+#   opus     - 1.7x Sonnet, by API price ratio (assumption).
+#   fable / mythos - 2x Opus (assumption; nothing published).
+#   gpt-*    - low and mid as above; high 2.8 = GPT-4.1 in Jegham et al.
+#              (3.16 Wh for 1k/1k including PUE 1.12).
 models:
   - match: "*haiku*"
-    output_wh_per_1k_tokens: { low: 0.05, mid: 0.3, high: 1.0 }
+    output_wh_per_1k_tokens: { low: 0.03, mid: 0.17, high: 2.6 }
   - match: "*sonnet*"
-    output_wh_per_1k_tokens: { low: 0.2, mid: 0.8, high: 3.0 }
+    output_wh_per_1k_tokens: { low: 0.1, mid: 0.5, high: 2.6 }
   - match: "*opus*"
-    output_wh_per_1k_tokens: { low: 0.4, mid: 1.5, high: 5.0 }
+    output_wh_per_1k_tokens: { low: 0.17, mid: 0.85, high: 4.3 }
   # Tier above Opus.
   - match: "*fable*"
-    output_wh_per_1k_tokens: { low: 0.8, mid: 3.0, high: 10 }
+    output_wh_per_1k_tokens: { low: 0.35, mid: 1.7, high: 8.6 }
   - match: "*mythos*"
-    output_wh_per_1k_tokens: { low: 0.8, mid: 3.0, high: 10 }
+    output_wh_per_1k_tokens: { low: 0.35, mid: 1.7, high: 8.6 }
   - match: "gemini*flash*"
-    output_wh_per_1k_tokens: { low: 0.05, mid: 0.25, high: 0.8 }
+    output_wh_per_1k_tokens: { low: 0.03, mid: 0.17, high: 0.9 }
   - match: "gemini*pro*"
-    output_wh_per_1k_tokens: { low: 0.2, mid: 0.8, high: 3.0 }
+    output_wh_per_1k_tokens: { low: 0.1, mid: 0.5, high: 2.6 }
   - match: "gpt-*"
-    output_wh_per_1k_tokens: { low: 0.3, mid: 1.0, high: 3.5 }
+    output_wh_per_1k_tokens: { low: 0.1, mid: 0.5, high: 2.8 }
   # Used for every model not matched above; the app lists those models.
   - match: "default"
-    output_wh_per_1k_tokens: { low: 0.2, mid: 0.8, high: 3.0 }
+    output_wh_per_1k_tokens: { low: 0.1, mid: 0.5, high: 2.6 }
 
 # Energy of one token of each kind, relative to one output token (= 1).
 # Coding agents are dominated by cache-read tokens, so `cache_read` moves the
-# totals more than any other value in this file, and it has never been
-# measured publicly.
-#   input       - measured ratios for small models are far lower (1/150-1/850,
-#                 https://arxiv.org/html/2610.19819v1); Jegham's data implies
-#                 ~0.04; Anthropic's price ratio is 0.2 (used as the ceiling).
-#   cache_write - input plus a little for storing the cache (price: 1.25x input).
-#   cache_read  - a cache hit skips the prefill computation. Price ratio is
-#                 0.1x input; no energy measurement exists.
+# totals more than any other value in this file. All measurements below are
+# on 7-8B open models, not on the models you actually use.
+#   input       low  0.0012 - 1/850, vLLM (Ruf & Detyniecki, arXiv 2610.19819)
+#               mid  0.01   - middle of the measured range; 1/130 at 68k context
+#                             in the SIMPLE law (arXiv 2611.03330)
+#               high 0.09   - 1/11 at 5k context (same paper)
+#   cache_write same as input: the prompt is fully computed the first time.
+#               Storing the cache is not measured.
+#   cache_read  low  0.0001 - prefill of a cache hit costs < 0.5 mJ/token, more
+#                             than 10x below uncached (arXiv 2605.11999)
+#               mid  0.002  - between the two
+#               high 0.04   - SIMPLE law: a cached token still makes every
+#                             generated token dearer, because decoding attends
+#                             over the whole context; 63k cached tokens added
+#                             ~8 mJ each, against 0.2 J per output token.
 token_weights:
-  input:       { low: 0.01,   mid: 0.05,  high: 0.2 }
-  cache_write: { low: 0.01,   mid: 0.06,  high: 0.25 }
-  cache_read:  { low: 0.0005, mid: 0.003, high: 0.02 }
+  input:       { low: 0.0012, mid: 0.01,  high: 0.09 }
+  cache_write: { low: 0.0012, mid: 0.01,  high: 0.09 }
+  cache_read:  { low: 0.0001, mid: 0.002, high: 0.04 }
 
 datacenter:
   # Total facility energy / IT energy.
-  #   low: Google fleet 1.09   https://www.datacenters.google/efficiency
-  #   mid: AWS 1.15            https://aws.amazon.com/sustainability/data-centers/
-  #   high: industry average 1.54 (Uptime Institute survey, as cited by Google)
-  # Some per-query sources above already include overhead, so applying PUE
-  # again overstates by roughly 10-15 %.
-  pue: { low: 1.09, mid: 1.15, high: 1.54 }
+  #   low  1.09 - Google fleet, 2025   https://www.datacenters.google/efficiency
+  #   mid  1.14 - AWS global, 2025 (Microsoft FY25: 1.17)
+  #               https://sustainability.aboutamazon.com/products-services/aws-cloud
+  #   high 1.4  - average of all US data centres, 2023 (LBNL 2024 report)
+  pue: { low: 1.09, mid: 1.14, high: 1.4 }
 
   # On-site cooling water in litres per kWh of IT energy (WUE).
-  #   low: AWS 0.12   mid: Microsoft 0.30   high: Google fleet 1.15
-  #   https://datacenters.microsoft.com/sustainability/efficiency/
+  #   low  0.12 - AWS global, 2025 (withdrawal)
+  #   mid  0.30 - Microsoft FY25: 0.27; US average 0.36 (LBNL 2024 report)
+  #               https://datacenters.microsoft.com/sustainability/efficiency/
+  #   high 1.15 - Google fleet, 2023-2024 (consumption), arXiv 2508.15734
   water_cooling_l_per_kwh: { low: 0.12, mid: 0.30, high: 1.15 }
 
 grid:
   # Carbon intensity of the electricity in g CO2e per kWh.
-  #   low: 94   Google's market-based factor (https://arxiv.org/abs/2508.15734)
-  #   mid: 350  US average, EPA eGRID2023 (https://www.epa.gov/egrid/summary-data)
-  #   high: 700 coal-heavy grid, e.g. India per IEA
-  #             (https://www.iea.org/reports/electricity-2026/emissions)
-  co2_g_per_kwh: { low: 94, mid: 350, high: 700 }
+  #   low  94  - Google's market-based factor, 2024 (after clean-energy
+  #              purchases; not a physical grid value). arXiv 2508.15734
+  #   mid  350 - US average, EPA eGRID2023 (770.9 lb/MWh)
+  #              https://www.epa.gov/egrid/summary-data
+  #   high 570 - coal-heavy US subregion SRMW, eGRID2023 (1,248.6 lb/MWh)
+  # For reference (Ember, 2025): world 458, EU 210, India 670.
+  co2_g_per_kwh: { low: 94, mid: 350, high: 570 }
 
   # Water consumed to generate the electricity, in litres per kWh.
-  #   low: 1.3 (Texas)   mid: 3.14 (US average)   high: 5.1
-  #   Li et al., "Making AI Less Thirsty" https://arxiv.org/html/2304.03271v5
-  water_l_per_kwh: { low: 1.3, mid: 3.14, high: 5.1 }
+  #   low  1.3  - Texas (Li et al., arXiv 2304.03271)
+  #   mid  4.35 - US average, 2023 (LBNL 2024 report; weighted by where data
+  #               centres are: 4.52). Li et al. use 3.14 and call it conservative.
+  #   high 5.1  - AWS regions as used by Jegham et al. (5.11); Arizona is 4.96
+  water_l_per_kwh: { low: 1.3, mid: 4.35, high: 5.1 }
 
 # Used only to turn the totals into something tangible. Per metric a ladder
 # of comparisons: the app shows the largest step that fits at least once.
-# Add, remove or change steps freely; the sizes are rough round numbers.
+# Add, remove or change steps freely.
 equivalents:
   energy:  # wh = Wh per unit
-    # A 9 W LED bulb.
-    - {emoji: "💡", wh: 0.15, nl: minuten een ledlamp aan, en: minutes of an LED bulb}
-    - {emoji: "📱", wh: 15, nl: keer je telefoon opladen, en: phone charges}
-    # Boiling 1 litre from ~15 °C in a kettle (physics: 93-99 Wh, ~88 % efficient).
+    # An 8 W LED bulb (the replacement for a 60 W bulb).
+    - {emoji: "💡", wh: 0.13, nl: minuten een ledlamp aan, en: minutes of an LED bulb}
+    # A ~14 Wh phone battery at ~70 % charging efficiency (iFixit measurement).
+    - {emoji: "📱", wh: 20, nl: keer je telefoon opladen, en: phone charges}
+    # Boiling 1 litre from 15 °C: 99 Wh by physics, ~90 % kettle efficiency.
     - {emoji: "🫖", wh: 110, nl: liter water koken, en: litres of water boiled}
-    - {emoji: "🧺", wh: 900, nl: wasbeurten, en: laundry loads}
-    # Dutch household: roughly 2,700 kWh per year.
-    - {emoji: "🏠", wh: 7500, nl: dagen stroom voor een huishouden, en: days of electricity for a household}
-    - {emoji: "🏘️", wh: 2700000, nl: jaar stroom voor een huishouden, en: years of electricity for a household}
-  co2:  # g = grams CO2 per unit
-    # Average Dutch passenger car, tailpipe. https://www.co2emissiefactoren.nl
-    - {emoji: "🚶", g: 0.163, nl: meter autorijden, en: metres by car}
-    - {emoji: "🚗", g: 163, nl: km autorijden, en: km by car}
-    # 500 km at 163 g/km.
-    - {emoji: "🛣️", g: 81500, nl: autoritten Amsterdam–Parijs, en: car trips Amsterdam–Paris}
-    # One way, one passenger, ~5,900 km at ~0.15 kg/km. Rough.
-    - {emoji: "✈️", g: 900000, nl: vluchten Amsterdam–New York, en: flights Amsterdam–New York}
+    # Eco 40-60 cycle of a 7 kg machine, EU label class C-E (derived from
+    # EU regulation 2019/2014; no source gives a per-cycle figure directly).
+    - {emoji: "🧺", wh: 700, nl: wasbeurten, en: laundry loads}
+    # Average Dutch household: 2,430 kWh per year (Milieu Centraal).
+    - {emoji: "🏠", wh: 6700, nl: dagen stroom voor een huishouden, en: days of electricity for a household}
+    - {emoji: "🏘️", wh: 2430000, nl: jaar stroom voor een huishouden, en: years of electricity for a household}
+  co2:  # g = grams CO2e per unit
+    # Average Dutch passenger car, fuel unknown, including fuel production:
+    # 0.190 kg/km (tailpipe only: 0.142). co2emissiefactoren.nl, 2026 list.
+    - {emoji: "🚶", g: 0.19, nl: meter autorijden, en: metres by car}
+    - {emoji: "🚗", g: 190, nl: km autorijden, en: km by car}
+    # 502 km by road at 190 g/km.
+    - {emoji: "🛣️", g: 95000, nl: autoritten Amsterdam–Parijs, en: car trips Amsterdam–Paris}
+    # One way, one passenger: 5,863 km at 0.157 kg per passenger-km
+    # (intercontinental, co2emissiefactoren.nl 2026).
+    - {emoji: "✈️", g: 920000, nl: vluchten Amsterdam–New York, en: flights Amsterdam–New York}
   water:  # l = litres per unit
     - {emoji: "🥄", l: 0.005, nl: theelepels water, en: teaspoons of water}
     - {emoji: "🥛", l: 0.2, nl: glazen water, en: glasses of water}
     - {emoji: "🪣", l: 10, nl: emmers water, en: buckets of water}
-    - {emoji: "🛁", l: 150, nl: badkuipen, en: bathtubs}
+    # An average bath holds 140 litres (Milieu Centraal).
+    - {emoji: "🛁", l: 140, nl: badkuipen, en: bathtubs}
     - {emoji: "🚛", l: 30000, nl: tankwagens, en: tank trucks}
+    # 50 x 25 x 2 m.
     - {emoji: "🏊", l: 2500000, nl: olympische zwembaden, en: Olympic swimming pools}
