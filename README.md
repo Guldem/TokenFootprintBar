@@ -44,6 +44,22 @@ OpenCode and OpenChamber write to the same database, so the app shows them toget
 
 Requires macOS 14 or later.
 
+### With Homebrew
+
+```bash
+brew install --cask guldem/tap/tokenfootprint
+```
+
+The app is not notarized by Apple, so macOS blocks the first launch. Allow it once:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/TokenFootprint.app
+```
+
+Update with `brew upgrade` and remove with `brew uninstall --zap tokenfootprint` (the `--zap` also removes your config and history).
+
+### Download
+
 1. Download `TokenFootprint-macos.zip` from the [latest release](https://github.com/Guldem/TokenFootprintBar/releases/latest).
 2. Unzip it and drag `TokenFootprint.app` to your Applications folder.
 3. Open the app. macOS will refuse the first time, because the app is not notarized by Apple.
@@ -160,6 +176,8 @@ Set `TOKENFOOTPRINT_SHOW=1` in the environment to open the window right after la
 | `assets/factors.yaml` | Default values with sources |
 
 The app stores the tokens per message in its own SQLite file (`usage.sqlite` next to the config). The tools' own logs are only read.
+
+Releases and the Homebrew cask are described in [packaging/homebrew/README.md](packaging/homebrew/README.md).
 
 The design and the decisions behind it are in [docs/2026-12-01-tokenfootprint-design.md](docs/2026-12-01-tokenfootprint-design.md).
 
