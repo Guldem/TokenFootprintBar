@@ -3,8 +3,12 @@ import 'models.dart';
 
 /// Estimated footprint. Energy is total facility energy (IT energy × PUE).
 class Impact {
-  const Impact({this.energyWh = 0, this.co2G = 0, this.waterL = 0});
+  const Impact(
+      {this.tokens = 0, this.energyWh = 0, this.co2G = 0, this.waterL = 0});
 
+  /// The tokens the estimate is based on: counted, so equal in every
+  /// scenario.
+  final double tokens;
   final double energyWh;
   final double co2G;
   final double waterL;
@@ -12,6 +16,7 @@ class Impact {
   static const zero = Impact();
 
   Impact operator +(Impact o) => Impact(
+        tokens: tokens + o.tokens,
         energyWh: energyWh + o.energyWh,
         co2G: co2G + o.co2G,
         waterL: waterL + o.waterL,
@@ -42,6 +47,7 @@ Impact computeImpact(
   final totalKwh = itKwh * f.pue.of(s);
 
   return Impact(
+    tokens: tokens.total.toDouble(),
     energyWh: totalKwh * 1000,
     co2G: totalKwh * f.gridCo2GPerKwh.of(s),
     // On-site cooling water scales with IT energy (that is how WUE is

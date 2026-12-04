@@ -93,6 +93,28 @@ const defaultWaterEquivalents = [
   Equivalent('🏊', 2500000, 'olympische zwembaden', 'Olympic swimming pools'),
 ];
 
+/// A grid the user can pick instead of `grid.co2_g_per_kwh`.
+class GridRegion {
+  const GridRegion(this.id, this.nl, this.en, this.co2GPerKwh);
+
+  /// Stable key, stored in the settings.
+  final String id;
+  final String nl;
+  final String en;
+  final double co2GPerKwh;
+
+  String label(String locale) => locale == 'nl' ? nl : en;
+}
+
+/// Used when the config file has no `grid.regions`. Keep in sync with
+/// `assets/factors.yaml`; a test checks this.
+const defaultGridRegions = [
+  GridRegion('us', 'Verenigde Staten', 'United States', 350),
+  GridRegion('eu', 'Europese Unie', 'European Union', 210),
+  GridRegion('nl', 'Nederland', 'Netherlands', 262),
+  GridRegion('world', 'Wereld', 'World', 458),
+];
+
 class FactorsException implements Exception {
   FactorsException(this.message);
   final String message;
@@ -115,6 +137,7 @@ class Factors {
     this.energyEquivalents = defaultEnergyEquivalents,
     this.co2Equivalents = defaultCo2Equivalents,
     this.waterEquivalents = defaultWaterEquivalents,
+    this.gridRegions = defaultGridRegions,
   });
 
   /// Specific patterns in file order; the first match wins.
@@ -135,6 +158,31 @@ class Factors {
   final List<Equivalent> energyEquivalents;
   final List<Equivalent> co2Equivalents;
   final List<Equivalent> waterEquivalents;
+
+  /// Grids the user can pick in the app, in file order.
+  final List<GridRegion> gridRegions;
+
+  /// The same assumptions with the grid's CO2 intensity of region [id] in
+  /// all three scenarios; unchanged when [id] is null or unknown.
+  Factors withGridRegion(String? id) {
+    final region = gridRegions.where((r) => r.id == id).firstOrNull;
+    if (region == null) return this;
+    return Factors(
+      models: models,
+      defaultModel: defaultModel,
+      inputWeight: inputWeight,
+      cacheWriteWeight: cacheWriteWeight,
+      cacheReadWeight: cacheReadWeight,
+      pue: pue,
+      waterCoolingLPerKwh: waterCoolingLPerKwh,
+      gridCo2GPerKwh: Range3.all(region.co2GPerKwh),
+      gridWaterLPerKwh: gridWaterLPerKwh,
+      energyEquivalents: energyEquivalents,
+      co2Equivalents: co2Equivalents,
+      waterEquivalents: waterEquivalents,
+      gridRegions: gridRegions,
+    );
+  }
 
   ModelFactors forModel(String model) {
     for (final m in models) {
@@ -157,6 +205,11 @@ class Factors {
     }
     if (doc is! YamlMap) {
       throw FactorsException('the file must contain a YAML mapping');
+    }
+
+    final version = doc['version'];
+    if (version != null && version != 1) {
+      throw FactorsException('version: this app only reads version 1');
     }
 
     final modelNodes = doc['models'];
@@ -194,6 +247,16 @@ class Factors {
     if (eq != null && eq is! YamlMap) {
       throw FactorsException('equivalents: expected a mapping');
     }
+    if (eq is YamlMap) {
+      // A mistyped ladder name would otherwise silently fall back to the
+      // built-in ladder.
+      for (final key in eq.keys) {
+        if (!_equivalentKeys.contains(key)) {
+          throw FactorsException(
+              'equivalents.$key: unknown, expected energy, co2 or water');
+        }
+      }
+    }
 
     return Factors(
       models: models,
@@ -210,8 +273,52 @@ class Factors {
           _ladder(eq, 'energy', 'wh') ?? defaultEnergyEquivalents,
       co2Equivalents: _ladder(eq, 'co2', 'g') ?? defaultCo2Equivalents,
       waterEquivalents: _ladder(eq, 'water', 'l') ?? defaultWaterEquivalents,
+      gridRegions: _regions(grid) ?? defaultGridRegions,
     );
   }
+
+  /// Reads `grid.regions`: a list of `{id, nl, en, co2_g_per_kwh}`. Returns
+  /// null when the list is absent.
+  static List<GridRegion>? _regions(YamlMap grid) {
+    final list = grid['regions'];
+    if (list == null) return null;
+    if (list is! YamlList) {
+      throw FactorsException('grid.regions: expected a list');
+    }
+    final result = <GridRegion>[];
+    for (var i = 0; i < list.length; i++) {
+      final node = list[i];
+      final where = 'grid.regions[$i]';
+      if (node is! YamlMap) throw FactorsException('$where: expected a mapping');
+      final id = node['id'];
+      final nl = node['nl'];
+      final en = node['en'];
+      final co2 = node['co2_g_per_kwh'];
+      if (id is! String || id.isEmpty || result.any((r) => r.id == id)) {
+        throw FactorsException('$where.id: expected a unique name');
+      }
+      if (nl is! String || en is! String) {
+        throw FactorsException('$where: expected texts for nl and en');
+      }
+      if (co2 is! num || co2 < 0) {
+        throw FactorsException(
+            '$where.co2_g_per_kwh: expected a number of 0 or more');
+      }
+      result.add(GridRegion(id, nl, en, co2.toDouble()));
+    }
+    return result;
+  }
+
+  /// The ladders, plus the single values of files from before ladders
+  /// existed (those are ignored).
+  static const _equivalentKeys = {
+    'energy',
+    'co2',
+    'water',
+    'car_co2_g_per_km',
+    'glass_of_water_l',
+    'kettle_boil_wh',
+  };
 
   static YamlMap _map(YamlMap parent, String key) {
     final v = parent[key];

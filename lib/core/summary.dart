@@ -1,5 +1,6 @@
 import 'calculator.dart';
 import 'factors.dart';
+import 'format.dart';
 import 'models.dart';
 
 enum Period { today, week, month }
@@ -26,28 +27,30 @@ class Summary {
   /// All tokens in the period, over all sources and models.
   final TokenCounts tokens;
 
-  /// Share of the mid-scenario CO2 per source id, largest first. Sums to 1.
+  /// Share of the mid-scenario value of one metric per source id, largest
+  /// first. Sums to 1.
   final Map<String, double> sourceShare;
 
   bool get isEmpty => impact.high.energyWh == 0;
 }
 
 Summary summarize(
-    Factors f, List<DailyUsage> daily, Period period, DateTime now) {
+    Factors f, List<DailyUsage> daily, Period period, DateTime now,
+    {Metric shareBy = Metric.co2}) {
   final start = periodStart(period, now);
   final end = dayKey(now);
   var total = ImpactRange.zero;
   var tokens = TokenCounts.zero;
-  final co2BySource = <String, double>{};
+  final bySource = <String, double>{};
   for (final u in daily) {
     if (u.day.compareTo(start) < 0 || u.day.compareTo(end) > 0) continue;
     final r = computeRange(f, u.model, u.tokens);
     total += r;
     tokens += u.tokens;
-    co2BySource[u.source] = (co2BySource[u.source] ?? 0) + r.mid.co2G;
+    bySource[u.source] = (bySource[u.source] ?? 0) + r.mid.of(shareBy);
   }
-  final sum = co2BySource.values.fold(0.0, (a, b) => a + b);
-  final entries = co2BySource.entries.toList()
+  final sum = bySource.values.fold(0.0, (a, b) => a + b);
+  final entries = bySource.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
   return Summary(
     impact: total,
@@ -57,6 +60,44 @@ Summary summarize(
         for (final e in entries) e.key: e.value / sum,
     },
   );
+}
+
+/// One model's part of a period.
+class ModelUsage {
+  const ModelUsage(this.model, this.tokens, this.impact, this.share);
+
+  final String model;
+  final TokenCounts tokens;
+  final ImpactRange impact;
+
+  /// Part of the period's mid-scenario total of the chosen metric, 0 to 1.
+  final double share;
+}
+
+/// The models used in [period], over all sources, largest [metric] first.
+List<ModelUsage> byModel(Factors f, List<DailyUsage> daily, Period period,
+    DateTime now, Metric metric) {
+  final start = periodStart(period, now);
+  final end = dayKey(now);
+  final tokens = <String, TokenCounts>{};
+  final impact = <String, ImpactRange>{};
+  for (final u in daily) {
+    if (u.day.compareTo(start) < 0 || u.day.compareTo(end) > 0) continue;
+    tokens[u.model] = (tokens[u.model] ?? TokenCounts.zero) + u.tokens;
+    impact[u.model] = (impact[u.model] ?? ImpactRange.zero) +
+        computeRange(f, u.model, u.tokens);
+  }
+  final total =
+      impact.values.fold(0.0, (sum, r) => sum + r.mid.of(metric));
+  return [
+    for (final model in tokens.keys)
+      ModelUsage(model, tokens[model]!, impact[model]!,
+          total > 0 ? impact[model]!.mid.of(metric) / total : 0),
+  ]..sort((a, b) {
+      final byValue =
+          b.impact.mid.of(metric).compareTo(a.impact.mid.of(metric));
+      return byValue != 0 ? byValue : a.model.compareTo(b.model);
+    });
 }
 
 /// Mid-scenario impact for each of the last [days] days, oldest first.

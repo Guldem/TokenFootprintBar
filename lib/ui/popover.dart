@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 import '../app/controller.dart';
@@ -17,6 +18,7 @@ import 'kit.dart';
 const popoverSize = Size(340, 560);
 
 const _metricColors = {
+  Metric.tokens: Color(0xFFAF52DE),
   Metric.energy: Color(0xFFE8A013),
   Metric.co2: Color(0xFF8E8E93),
   Metric.water: Color(0xFF2F8FE8),
@@ -45,7 +47,7 @@ class Popover extends StatefulWidget {
 
 class _PopoverState extends State<Popover> {
   Period _period = Period.today;
-  bool _showAssumptions = false;
+  _Screen _screen = _Screen.overview;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +72,11 @@ class _PopoverState extends State<Popover> {
         listenable: widget.controller,
         builder: (context, _) => Padding(
           padding: const EdgeInsets.all(16),
-          child: _showAssumptions ? _assumptions(style) : _overview(style),
+          child: switch (_screen) {
+            _Screen.overview => _overview(style),
+            _Screen.details => _details(style),
+            _Screen.assumptions => _assumptions(style),
+          },
         ),
       ),
     );
@@ -83,20 +89,14 @@ class _PopoverState extends State<Popover> {
     final s = widget.strings;
     final f = c.factors!;
     final now = widget.now();
-    final summary = summarize(f, c.daily, _period, now);
+    final summary =
+        summarize(f, c.daily, _period, now, shareBy: c.menuBarMetric);
     final impact = summary.impact;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: widget.kit.segmented(
-            context,
-            [for (final p in Period.values) s.period(p)],
-            _period.index,
-            (i) => setState(() => _period = Period.values[i]),
-          ),
-        ),
+        _periodPicker(),
         const SizedBox(height: 14),
         if (c.configError != null) ...[
           _Notice(s.configError(c.configError!), style),
@@ -140,21 +140,116 @@ class _PopoverState extends State<Popover> {
             style: TextStyle(fontSize: 12, color: style.secondary),
           ),
         ],
-        for (final id in c.failedSources)
+        // Room for one line; the assumptions screen has the rest.
+        for (final text in [
+          if (c.storageError != null) s.storageErrorHint,
+          for (final id in c.failedSources)
+            s.sourceFailed(sourceLabels[id] ?? id),
+          if (c.newDefaultsAvailable) s.newDefaultsHint,
+        ].take(1))
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(s.sourceFailed(sourceLabels[id] ?? id),
+            child: Text(text,
                 style: const TextStyle(fontSize: 11, color: Color(0xFFD9822B))),
           ),
         const Spacer(),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            widget.kit.button(context, s.details,
+                () => setState(() => _screen = _Screen.details)),
             widget.kit.button(context, s.assumptions,
-                () => setState(() => _showAssumptions = true)),
+                () => setState(() => _screen = _Screen.assumptions)),
             widget.kit.button(context, s.quit, widget.onQuit),
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _periodPicker() => Center(
+        child: widget.kit.segmented(
+          context,
+          [for (final p in Period.values) widget.strings.period(p)],
+          _period.index,
+          (i) => setState(() => _period = Period.values[i]),
+        ),
+      );
+
+  Widget _backHeader(String title) => Row(
+        children: [
+          widget.kit.button(context, '‹ ${widget.strings.back}',
+              () => setState(() => _screen = _Screen.overview)),
+          const SizedBox(width: 12),
+          Text(title,
+              style:
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        ],
+      );
+
+  // ----------------------------------------------------------------- details
+
+  /// The chosen period per model, largest share of the chosen metric first.
+  Widget _details(_Style style) {
+    final c = widget.controller;
+    final s = widget.strings;
+    final metric = c.menuBarMetric;
+    final color = _metricColors[metric]!;
+    final models = byModel(c.factors!, c.daily, _period, widget.now(), metric);
+    final small = TextStyle(fontSize: 11, color: style.secondary);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _backHeader('${s.detailsTitle} · ${s.metric(metric)}'),
+        const SizedBox(height: 10),
+        _periodPicker(),
+        const SizedBox(height: 12),
+        Expanded(
+          child: models.isEmpty
+              ? Text(s.noUsage, style: TextStyle(color: style.secondary))
+              : ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final m in models)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(m.model,
+                                      overflow: TextOverflow.ellipsis),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  formatMetric(metric,
+                                      m.impact.mid.of(metric), s.locale),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            _ShareBar(m.share, color, style.hairline),
+                            const SizedBox(height: 3),
+                            Text(
+                                metric == Metric.tokens
+                                    ? '${(m.share * 100).round()}%'
+                                    : s.modelLine(
+                                        formatCount(m.tokens.total, s.locale),
+                                        (m.share * 100).round()),
+                                style: small),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 6),
+        Text(s.estimateNoteShort, style: small),
       ],
     );
   }
@@ -167,16 +262,23 @@ class _PopoverState extends State<Popover> {
         e.emoji, formatNumber(value / e.size, s.locale), e.label(s.locale)));
   }
 
+  /// Selectable like the metric rows below it.
   Widget _tokenRow(_Style style, TokenCounts t) {
     final s = widget.strings;
+    final c = widget.controller;
     String n(int v) => formatCount(v, s.locale);
     final small = TextStyle(fontSize: 11, color: style.secondary);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
+      child: _Selectable(
+        selected: c.menuBarMetric == Metric.tokens,
+        style: style,
+        onTap: () => c.setMenuBarMetric(Metric.tokens),
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(CupertinoIcons.number, size: 18, color: style.accent),
+          Icon(CupertinoIcons.number,
+              size: 18, color: _metricColors[Metric.tokens]),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -199,6 +301,7 @@ class _PopoverState extends State<Popover> {
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -213,31 +316,11 @@ class _PopoverState extends State<Popover> {
     String fmt(Impact i) => formatMetric(metric, i.of(metric), s.locale);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => c.setMenuBarMetric(metric),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (selected)
-                Positioned(
-                  left: -8,
-                  right: -8,
-                  top: -4,
-                  bottom: -4,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: style.hairline,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
-              _metricRowContent(style, metric, icon, color, fmt, impact),
-            ],
-          ),
-        ),
+      child: _Selectable(
+        selected: selected,
+        style: style,
+        onTap: () => c.setMenuBarMetric(metric),
+        child: _metricRowContent(style, metric, icon, color, fmt, impact),
       ),
     );
   }
@@ -245,9 +328,7 @@ class _PopoverState extends State<Popover> {
   Widget _metricRowContent(_Style style, Metric metric, IconData icon,
       Color color, String Function(Impact) fmt, ImpactRange impact) {
     final s = widget.strings;
-    return Padding(
-      padding: EdgeInsets.zero,
-      child: Row(
+    return Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(icon, size: 18, color: color),
@@ -267,7 +348,6 @@ class _PopoverState extends State<Popover> {
           Text('(${fmt(impact.low)} – ${fmt(impact.high)})',
               style: TextStyle(fontSize: 12, color: style.secondary)),
         ],
-      ),
     );
   }
 
@@ -308,16 +388,7 @@ class _PopoverState extends State<Popover> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            widget.kit.button(context, '‹ ${s.back}',
-                () => setState(() => _showAssumptions = false)),
-            const SizedBox(width: 12),
-            Text(s.assumptionsTitle,
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-          ],
-        ),
+        _backHeader(s.assumptionsTitle),
         const SizedBox(height: 10),
         Expanded(
           child: ListView(
@@ -325,6 +396,24 @@ class _PopoverState extends State<Popover> {
             children: [
               if (c.configError != null) ...[
                 _Notice(s.configError(c.configError!), style),
+                const SizedBox(height: 8),
+              ],
+              if (c.storageError != null) ...[
+                _Notice(s.storageError(c.storageError!), style),
+                const SizedBox(height: 8),
+              ],
+              if (c.newDefaultsAvailable) ...[
+                _Notice(s.newDefaults, style),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    widget.kit
+                        .button(context, s.useNewDefaults, c.useNewDefaults),
+                    const SizedBox(width: 8),
+                    widget.kit
+                        .button(context, s.keepOwnConfig, c.keepOwnConfig),
+                  ],
+                ),
                 const SizedBox(height: 8),
               ],
               if (Platform.isMacOS)
@@ -337,6 +426,20 @@ class _PopoverState extends State<Popover> {
                     c.setMenuBarMetric,
                   ),
                 ),
+              _settingRow(
+                s.gridRegion,
+                widget.kit.dropdown<String>(
+                  context,
+                  f.gridRegions.any((r) => r.id == c.gridRegion)
+                      ? c.gridRegion!
+                      : '',
+                  {
+                    '': s.gridFromConfig,
+                    for (final r in f.gridRegions) r.id: r.label(s.locale),
+                  },
+                  (id) => c.setGridRegion(id.isEmpty ? null : id),
+                ),
+              ),
               if (c.canLaunchAtLogin)
                 _settingRow(
                   s.launchAtLogin,
@@ -368,9 +471,15 @@ class _PopoverState extends State<Popover> {
           ),
         ),
         const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerRight,
-          child: widget.kit.button(context, s.openConfig, c.openConfigFile),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            if (c.failedSources.isNotEmpty || c.storageError != null)
+              widget.kit.button(context, s.openLog, c.openLogFile),
+            widget.kit.button(context, s.openConfig, c.openConfigFile),
+          ],
         ),
       ],
     );
@@ -380,6 +489,101 @@ class _PopoverState extends State<Popover> {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [Expanded(child: Text(label)), control],
+        ),
+      );
+}
+
+/// A row that works as a button: click, Tab plus Enter or Space, and
+/// announced as a (selected) button by screen readers.
+class _Selectable extends StatefulWidget {
+  const _Selectable({
+    required this.selected,
+    required this.style,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool selected;
+  final _Style style;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_Selectable> createState() => _SelectableState();
+}
+
+class _SelectableState extends State<_Selectable> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = widget.style;
+    return Semantics(
+      container: true,
+      button: true,
+      selected: widget.selected,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (v) => setState(() => _focused = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            widget.onTap();
+            return null;
+          }),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (widget.selected || _focused)
+                Positioned(
+                  left: -8,
+                  right: -8,
+                  top: -4,
+                  bottom: -4,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: widget.selected ? style.hairline : null,
+                      border: _focused
+                          ? Border.all(color: style.accent, width: 2)
+                          : null,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              widget.child,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _Screen { overview, details, assumptions }
+
+/// A thin bar filled for [share] (0 to 1) of its width.
+class _ShareBar extends StatelessWidget {
+  const _ShareBar(this.share, this.color, this.track);
+  final double share;
+  final Color color;
+  final Color track;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(2),
+        child: SizedBox(
+          height: 4,
+          child: ColoredBox(
+            color: track,
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: share.clamp(0, 1).toDouble(),
+              child: ColoredBox(color: color),
+            ),
+          ),
         ),
       );
 }
@@ -423,7 +627,7 @@ class _Notice extends StatelessWidget {
       );
 }
 
-/// CO2 per day. Hovering a bar highlights it and shows its day and value in
+/// The chosen metric per day. Hovering a bar highlights it and shows its day and value in
 /// the heading.
 class _Bars extends StatefulWidget {
   const _Bars({
@@ -536,5 +740,7 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarsPainter old) =>
-      old.values != values || old.color != color || old.hovered != hovered;
+      !listEquals(old.values, values) ||
+      old.color != color ||
+      old.hovered != hovered;
 }

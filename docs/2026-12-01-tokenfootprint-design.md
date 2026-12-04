@@ -196,6 +196,15 @@ A script builds a release `.app` and zips it. The app is not notarized, so colle
 - The window is 340×560 instead of 340×500.
 - One selected metric applies everywhere: clicking the Energy, CO₂ or Water row sets it for the bar chart and the menu bar. It is the same setting as "Show in menu bar" on the assumptions screen.
 - Hovering a bar in the chart highlights it and shows its day and value in the heading.
+- New default values reach existing users: the app remembers a fingerprint of the defaults a config file is based on. An unedited file is replaced on start; for an edited file the assumptions screen offers to switch (with a backup) or to keep it.
+- Read errors are written to `tokenfootprint.log` in the data folder, once per source while the error lasts.
+- If the data folder cannot be written, the app still starts on the built-in values and says so.
+- A Details screen lists the chosen period per model, for the selected metric. Per project is left out: the store keeps no project per message.
+- The grid for CO₂ can be picked in the app from `grid.regions` in the config. A picked region replaces all three scenarios of `grid.co2_g_per_kwh`; the choice is stored in the settings, not in the config file.
+- The split per tool follows the selected metric instead of always CO₂.
+- The metric rows work with the keyboard and are announced as buttons.
+- Tokens can be selected like the three metrics: the Tokens row then sets the bar chart, the Details screen, the split per tool and the menu bar. Tokens are counted, so they have no low–high range.
+- CI runs the analyzer and the tests on every push; the Flutter version for CI and releases comes from `.fvmrc`.
 
 ## Known limitations
 

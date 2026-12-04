@@ -120,6 +120,31 @@ void main() {
       expect(share['b'], closeTo(2 / 3, 1e-9));
     });
 
+    test('by model: largest first, shares sum to 1', () {
+      const big = TokenCounts(output: 3000);
+      final models = byModel(
+          f,
+          [
+            ...daily,
+            const DailyUsage(
+                day: '2026-12-02', source: 'a', model: 'other', tokens: big),
+            const DailyUsage(
+                day: '2026-11-01', source: 'a', model: 'old', tokens: big),
+          ],
+          Period.today,
+          now,
+          Metric.energy);
+      expect([for (final m in models) m.model], ['other', 'm']);
+      expect(models.first.tokens.output, 3000);
+      expect(models.fold(0.0, (sum, m) => sum + m.share), closeTo(1, 1e-9));
+      expect(byModel(f, daily, Period.today, DateTime(2030), Metric.co2),
+          isEmpty);
+      // Tokens are counted, so the same in every scenario.
+      final r = models.first.impact;
+      expect(r.mid.of(Metric.tokens), models.first.tokens.total);
+      expect(r.low.tokens, r.high.tokens);
+    });
+
     test('last 7 days, oldest first, gaps are zero', () {
       final days = lastDays(f, daily, now);
       expect(days.length, 7);
@@ -140,10 +165,49 @@ void main() {
       expect(formatMetric(Metric.co2, 2500, 'nl'), '2,5 kg');
       expect(formatMetric(Metric.water, 0.26, 'en'), '260 mL');
       expect(formatMetric(Metric.water, 0, 'en'), '0 L');
+      expect(formatMetric(Metric.tokens, 12345678, 'en'), '12.3M');
+      expect(formatMetric(Metric.tokens, 0, 'nl'), '0');
       expect(formatNumber(0.0005, 'nl'), '0,0005');
       expect(formatNumber(0.003, 'en'), '0.003');
       expect(formatNumber(0.25, 'en'), '0.25');
       expect(formatNumber(1.15, 'en'), '1.15');
+    });
+  });
+
+  group('grid regions', () {
+    final bundled = File('assets/factors.yaml').readAsStringSync();
+
+    test('bundled config matches the built-in regions', () {
+      expect([
+        for (final r in Factors.parse(bundled).gridRegions)
+          (r.id, r.nl, r.en, r.co2GPerKwh)
+      ], [
+        for (final r in defaultGridRegions) (r.id, r.nl, r.en, r.co2GPerKwh)
+      ]);
+    });
+
+    test('a picked region replaces the grid CO2 in all scenarios', () {
+      final f = Factors.parse(bundled);
+      const tokens = TokenCounts(output: 1000000);
+      final file = computeRange(f, 'claude-sonnet-5', tokens);
+      final eu = computeRange(f.withGridRegion('eu'), 'claude-sonnet-5', tokens);
+      expect(eu.mid.co2G, closeTo(file.mid.co2G * 210 / 350, 1e-9));
+      expect(eu.high.co2G, closeTo(file.high.co2G * 210 / 570, 1e-9));
+      // Energy and water do not depend on the region.
+      expect(eu.mid.energyWh, file.mid.energyWh);
+      expect(eu.mid.waterL, file.mid.waterL);
+      expect(f.withGridRegion(null), same(f));
+      expect(f.withGridRegion('atlantis'), same(f));
+    });
+
+    test('a broken region is reported with its place', () {
+      expect(
+        () => Factors.parse(bundled.replaceFirst(
+            'en: European Union, co2_g_per_kwh: 210',
+            'en: European Union, co2_g_per_kwh: lots')),
+        throwsA(isA<FactorsException>().having((e) => e.message, 'message',
+            contains('grid.regions[1].co2_g_per_kwh'))),
+      );
     });
   });
 
@@ -179,6 +243,26 @@ void main() {
         throwsA(isA<FactorsException>().having((e) => e.message, 'message',
             contains('equivalents.water[2].l'))),
       );
+    });
+
+    test('a mistyped ladder name is reported', () {
+      final yaml = File('assets/factors.yaml').readAsStringSync();
+      expect(
+        () => Factors.parse(yaml.replaceFirst('  water:  #', '  watr:  #')),
+        throwsA(isA<FactorsException>()
+            .having((e) => e.message, 'message', contains('equivalents.watr'))),
+      );
+      // Single values from before ladders existed are still accepted.
+      Factors.parse('$yaml\n  car_co2_g_per_km: 163\n');
+    });
+
+    test('a value just under a unit limit moves to the next unit', () {
+      expect(formatMetric(Metric.co2, 999.6, 'nl'), '1 kg');
+      expect(formatMetric(Metric.co2, 999.4, 'nl'), '999 g');
+      expect(formatMetric(Metric.water, 0.9996, 'en'), '1 L');
+      expect(formatMetric(Metric.energy, 0, 'en'), '0 Wh');
+      expect(formatCount(999900, 'en'), '1M');
+      expect(formatCount(999400, 'en'), '999k');
     });
 
     test('token counts are compact', () {

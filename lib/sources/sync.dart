@@ -18,11 +18,14 @@ class SyncPaths {
 }
 
 class SyncResult {
-  const SyncResult(this.daily, this.failedSources);
+  const SyncResult(this.daily, this.errors);
   final List<DailyUsage> daily;
 
-  /// Source ids that could not be read this time (their old data is kept).
-  final List<String> failedSources;
+  /// What went wrong per source id that could not be read this time (their
+  /// old data is kept).
+  final Map<String, String> errors;
+
+  List<String> get failedSources => errors.keys.toList();
 }
 
 /// Reads all sources into the store and returns the daily totals. Meant to be
@@ -34,12 +37,12 @@ SyncResult syncAll(SyncPaths paths) {
       ClaudeCodeSource(paths.claudeProjectsDir),
       OpenCodeSource(paths.openCodeDbPath),
     ];
-    final failed = <String>[];
+    final failed = <String, String>{};
     for (final source in sources) {
       try {
         source.sync(db);
-      } catch (_) {
-        failed.add(source.id);
+      } catch (e) {
+        failed[source.id] = '$e';
       }
     }
     return SyncResult(db.daily(), failed);

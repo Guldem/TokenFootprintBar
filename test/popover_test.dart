@@ -129,6 +129,77 @@ void main() {
     ('macos', const MacosKit()),
     ('material', const MaterialKit()),
   ]) {
+    testWidgets('$name: a metric row works with keyboard and screen reader',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final controller = fakeController();
+      await pump(tester, kit, Brightness.light, controller, 'nl');
+
+      final row = find.text('Water');
+      expect(tester.getSemantics(row),
+          isSemantics(isButton: true, isSelected: false));
+      Focus.of(tester.element(row)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(controller.menuBarMetric, Metric.water);
+      expect(tester.getSemantics(row),
+          isSemantics(isButton: true, isSelected: true));
+      semantics.dispose();
+    });
+
+    testWidgets('$name: details per model and a picked grid region',
+        (tester) async {
+      final controller = fakeController();
+      await pump(tester, kit, Brightness.light, controller, 'nl');
+      await tester.tap(find.text('Details…'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Per model · CO₂'), findsOneWidget);
+      expect(find.text('claude-opus-4-6'), findsOneWidget);
+      expect(find.text('some-new-model'), findsNothing); // not used today
+      await shot(tester, '$name-details');
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(find.text('some-new-model'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Terug'));
+      await tester.pumpAndSettle();
+      controller.setGridRegion('eu');
+      await tester.tap(find.text('Aannames…'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Stroomnet voor CO₂'), findsOneWidget);
+      expect(find.text('Europese Unie'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('210 · 210 · 210'), 80,
+          scrollable: find.byType(Scrollable).first);
+      await shot(tester, '$name-region');
+    });
+
+    testWidgets('$name: warnings fit and new defaults can be kept',
+        (tester) async {
+      final controller = fakeController()
+        ..failedSources = ['opencode']
+        ..storageError = 'Permission denied: /nonexistent'
+        ..newDefaultsAvailable = true;
+      await pump(tester, kit, Brightness.light, controller, 'nl');
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('niet beschrijfbaar'), findsOneWidget);
+      await shot(tester, '$name-warnings');
+
+      await tester.tap(find.text('Aannames…'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Open logbestand'), findsOneWidget);
+      expect(find.textContaining('nieuwe standaardwaarden'), findsOneWidget);
+      expect(find.textContaining('Permission denied'), findsOneWidget);
+      await shot(tester, '$name-new-defaults');
+      await tester.tap(find.text('Behoud mijne'));
+      await tester.pumpAndSettle();
+      expect(controller.newDefaultsAvailable, isFalse);
+      expect(find.text('Behoud mijne'), findsNothing);
+    });
+
     testWidgets('$name: overview and assumptions fit without overflow',
         (tester) async {
       final controller = fakeController();
@@ -164,6 +235,14 @@ void main() {
       expect(find.text('Water per dag, afgelopen 7 dagen'), findsOneWidget);
       expect(controller.menuBarMetric, Metric.water);
       await shot(tester, '${name}_overview_water');
+
+      // Tokens can be picked in the same way.
+      await tester.tap(find.text('Tokens'));
+      await tester.pump();
+      expect(find.text('Tokens per dag, afgelopen 7 dagen'), findsOneWidget);
+      expect(controller.menuBarMetric, Metric.tokens);
+      await tester.tap(find.text('Water'));
+      await tester.pump();
 
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();

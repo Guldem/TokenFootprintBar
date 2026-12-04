@@ -18,6 +18,9 @@ energy, CO₂ and water behind your tokens.
 - **Lives in the menu bar.** Today's estimate is always visible; click the leaf for the details.
 - **Energy, CO₂ and water** for today, this week and this month, each with a low–high range.
 - **Your tokens**, split into input, output and cache, so you can see what the estimate is based on.
+- **Pick what you follow.** Click tokens, energy, CO₂ or water to show it in the bar chart and in the menu bar.
+- **Per model**, so you can see which model your tokens and footprint come from.
+- **Your grid.** Calculate CO₂ with the electricity grid of the United States, the European Union, the Netherlands or the world.
 - **Comparisons that grow with you**, from teaspoons of water to Olympic swimming pools.
 - **Every assumption is yours to change** in one commented YAML file. Saving it recalculates all history.
 - **Private by design.** The app only reads local files and never connects to the network.
@@ -80,7 +83,7 @@ To start the app automatically, click the leaf, choose **Assumptions…** and sw
 
 ### Build it yourself
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or later and Xcode.
+You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or later and Xcode. The exact version used for releases is in `.fvmrc`.
 
 ```bash
 git clone git@github.com:Guldem/TokenFootprintBar.git
@@ -109,10 +112,12 @@ rm -r ~/Library/Application\ Support/TokenFootprint
 | | |
 |---|---|
 | **Period** | Today, Week (from Monday) or Month (calendar month). |
-| **Tokens** | All tokens in the period, split into input, output and cache. |
-| **Energy, CO₂, water** | The large number is the mid scenario; the low–high range is next to it. Click a row to show that metric in the bar chart and in the menu bar. |
+| **Tokens** | All tokens in the period, split into input, output and cache. Click the row to show tokens in the bar chart and in the menu bar. |
+| **Energy, CO₂, water** | The large number is the mid scenario; the low–high range is next to it. Click a row to show it in the bar chart and in the menu bar. |
 | **Comparisons** | Lines such as "≈ 3 buckets of water". The app picks the largest comparison that fits at least once. |
 | **Bar chart** | The last 7 days. Hover a bar to see its day and value. |
+| **Details…** | The period per model: the value, the share and the tokens, for the row you selected. |
+| **Assumptions… → Grid for CO₂** | Pick the electricity grid the CO₂ is calculated with: United States, European Union, Netherlands or world. "From config" uses the low, mid and high values of the config file. |
 | **Right-click the leaf** | A menu with Open and Quit. |
 
 ## These are estimates
@@ -133,6 +138,8 @@ All assumptions live in one file, with the source next to each value:
 
 Open it with **Assumptions… → Open config file**. When you save, the app recalculates everything at once, including history. If the file contains an error, the last valid values stay active and the app tells you what is wrong. Delete the file to get the defaults back on the next start.
 
+When an update brings new default values, a file you never edited is replaced automatically. An edited file is kept; the Assumptions screen then offers to switch (your file is saved as `factors.backup.yaml`) or to keep yours.
+
 The calculation per scenario (low / mid / high):
 
 ```
@@ -150,7 +157,7 @@ What you can change:
 | `models` | Wh per 1,000 output tokens per model family, matched by pattern (`*opus*`), with a `default` for unknown models |
 | `token_weights` | How much an input, cache-write or cache-read token costs relative to an output token |
 | `datacenter` | PUE and cooling water per kWh |
-| `grid` | CO₂ and water per kWh of electricity |
+| `grid` | CO₂ and water per kWh of electricity, and the `regions` you can pick in the app |
 | `equivalents` | The comparison ladders per metric; add your own steps |
 
 With coding tools, most tokens are cache reads. `token_weights.cache_read` therefore has the most influence on the result, and it has only been measured on small open models.
@@ -175,7 +182,7 @@ Set `TOKENFOOTPRINT_SHOW=1` in the environment to open the window right after la
 | `lib/app` | Controller, tray icon and window |
 | `assets/factors.yaml` | Default values with sources |
 
-The app stores the tokens per message in its own SQLite file (`usage.sqlite` next to the config). The tools' own logs are only read.
+The app stores the tokens per message in its own SQLite file (`usage.sqlite` next to the config). The tools' own logs are only read. When a tool's logs cannot be read, the reason is written to `tokenfootprint.log` in the same folder; the Assumptions screen then shows a button to open it.
 
 Releases and the Homebrew cask are described in [packaging/homebrew/README.md](packaging/homebrew/README.md).
 

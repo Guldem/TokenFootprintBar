@@ -51,3 +51,6 @@ app.*.map.json
 # Intermediate frames of the README demo
 /docs/images/frame-*.png
 /docs/images/frames.txt
+
+# FVM
+.fvm/

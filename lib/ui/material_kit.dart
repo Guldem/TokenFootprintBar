@@ -33,7 +33,12 @@ class MaterialKit extends Kit {
   @override
   Widget button(BuildContext context, String label, VoidCallback onPressed) =>
       OutlinedButton(
-        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        // Narrow enough for three buttons next to each other.
+        style: const ButtonStyle(
+          visualDensity: VisualDensity.compact,
+          padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 14)),
+        ),
         onPressed: onPressed,
         child: Text(label),
       );

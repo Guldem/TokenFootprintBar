@@ -18,6 +18,7 @@ class Strings {
       };
 
   String metric(Metric m) => switch (m) {
+        Metric.tokens => tokens,
         Metric.energy => _nl ? 'Energie' : 'Energy',
         Metric.co2 => 'CO₂',
         Metric.water => 'Water',
@@ -26,6 +27,9 @@ class Strings {
   String get estimateNote => _nl
       ? 'Schatting. Tussen haakjes: laag – hoog scenario.'
       : 'Estimate. In brackets: low – high scenario.';
+  String get estimateNoteShort => _nl
+      ? 'Schatting, midden-scenario.'
+      : 'Estimate, mid scenario.';
   String equivalent(String emoji, String n, String label) =>
       '$emoji ≈ $n $label'.trimLeft();
   String get tokens => 'Tokens';
@@ -62,6 +66,26 @@ class Strings {
   String sourceFailed(String source) => _nl
       ? '$source kon niet worden gelezen.'
       : '$source could not be read.';
+  String get openLog => _nl ? 'Open logbestand' : 'Open log file';
+  String storageError(String detail) => _nl
+      ? 'De gegevensmap is niet beschrijfbaar ($detail). Gebruik wordt niet bijgewerkt.'
+      : 'The data folder cannot be written ($detail). Usage is not updated.';
+  String get storageErrorHint => _nl
+      ? 'Gegevensmap niet beschrijfbaar, zie Aannames.'
+      : 'Data folder cannot be written, see Assumptions.';
+  String get newDefaultsHint => _nl
+      ? 'Nieuwe standaardwaarden beschikbaar, zie Aannames.'
+      : 'New default values available, see Assumptions.';
+  String get newDefaults => _nl
+      ? 'Deze versie heeft nieuwe standaardwaarden. Je aangepaste bestand is behouden. Bij overnemen wordt het bewaard als factors.backup.yaml.'
+      : 'This version has new default values. Your edited file was kept. If you switch, it is saved as factors.backup.yaml.';
+  String get useNewDefaults => _nl ? 'Neem over' : 'Use new values';
+  String get keepOwnConfig => _nl ? 'Behoud mijne' : 'Keep mine';
+  String get gridRegion => _nl ? 'Stroomnet voor CO₂' : 'Grid for CO₂';
+  String get gridFromConfig => _nl ? 'Volgens config' : 'From config';
+  String get details => 'Details…';
+  String get detailsTitle => _nl ? 'Per model' : 'By model';
+  String modelLine(String tokens, int percent) => '$tokens tokens · $percent%';
   String get menuBarShows => _nl ? 'Toon in menubalk' : 'Show in menu bar';
   String get launchAtLogin => _nl ? 'Start bij inloggen' : 'Launch at login';
   String get modelsSection => _nl

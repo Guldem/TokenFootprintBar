@@ -148,7 +148,20 @@ The low value is not a physical grid: it is what remains after Google subtracts 
 
 The mid value is per kWh generated. Per kWh delivered it is about 365, after 4.2% grid losses. eGRID2023 is the latest edition.
 
-For reference, from [Ember's Global Electricity Review 2026](https://ember-energy.org/latest-insights/global-electricity-review-2026/): world 458, United States 384, EU 210, India 670 (all 2025). If you assume your requests are served from Europe, 210 is the value to use for mid.
+For reference, from [Ember's Global Electricity Review 2026](https://ember-energy.org/latest-insights/global-electricity-review-2026/): world 458, United States 384, EU 210, India 670 (all 2025). If you assume your requests are served from Europe, pick the European Union under **Assumptions… → Grid for CO₂**.
+
+### Grids you can pick in the app (`grid.regions`)
+
+A picked region replaces the low, mid and high value above by one number, so the CO₂ range then only reflects the uncertainty in energy. No provider says where a request is served, so read a region as "what if this ran there", not as a measurement.
+
+| Region | g CO₂e per kWh | Source | Year |
+|---|---|---|---|
+| United States | 350 | EPA eGRID2023, the mid value above (Ember: 384) | 2023 |
+| European Union | 210 | Ember, Global Electricity Review 2026 | 2025 |
+| Netherlands | 262 | [Electricity Maps, 2025 review](https://www.electricitymaps.com/grid-in-review-2025/the-netherlands): 262.2, flow-traced (Ember for 2023: 268.5) | 2025 |
+| World | 458 | Ember, Global Electricity Review 2026 | 2025 |
+
+The Dutch value was taken from a search summary of the Electricity Maps page, not read on the page itself.
 
 ### Water for electricity generation, in litres per kWh
 

@@ -31,9 +31,13 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
+      - name: Read the Flutter version from .fvmrc
+        run: |
+          echo "FLUTTER_VERSION=$(sed -n 's/.*"flutter": *"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_ENV"
+
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.1
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 

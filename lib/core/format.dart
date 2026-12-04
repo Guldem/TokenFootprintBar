@@ -4,11 +4,12 @@ import 'package:intl/intl.dart';
 
 import 'calculator.dart';
 
-enum Metric { energy, co2, water }
+enum Metric { tokens, energy, co2, water }
 
 extension MetricValue on Impact {
-  /// Value in the metric's base unit: Wh, g or L.
+  /// Value in the metric's base unit: tokens, Wh, g or L.
   double of(Metric m) => switch (m) {
+        Metric.tokens => tokens,
         Metric.energy => energyWh,
         Metric.co2 => co2G,
         Metric.water => waterL,
@@ -32,18 +33,17 @@ String formatNumber(double v, String locale) {
 /// Picks a readable unit, e.g. 1234 g -> "1.23 kg".
 String formatMetric(Metric m, double base, String locale) {
   final steps = switch (m) {
+    Metric.tokens => null,
     Metric.energy => const [(1e6, 'MWh'), (1e3, 'kWh'), (1.0, 'Wh'), (1e-3, 'mWh')],
     Metric.co2 => const [(1e6, 't'), (1e3, 'kg'), (1.0, 'g'), (1e-3, 'mg')],
     Metric.water => const [(1e3, 'm³'), (1.0, 'L'), (1e-3, 'mL')],
   };
-  var (factor, unit) = steps.last;
-  for (final (f, u) in steps) {
-    if (base.abs() >= f) {
-      (factor, unit) = (f, u);
-      break;
-    }
-  }
-  if (base == 0) (factor, unit) = steps[steps.length - 2];
+  if (steps == null) return formatCount(base.round(), locale);
+  // 999.5 and up would be shown as "1000": move to the next unit instead.
+  var index = steps.indexWhere((s) => base.abs() >= s.$1 * 0.9995);
+  if (index < 0) index = steps.length - 1;
+  if (base == 0) index = steps.length - 2;
+  final (factor, unit) = steps[index];
   return '${formatNumber(base / factor, locale)} $unit';
 }
 
@@ -51,7 +51,8 @@ String formatMetric(Metric m, double base, String locale) {
 String formatCount(int n, String locale) {
   final nl = locale == 'nl';
   if (n < 1000) return '$n';
-  if (n < 1e6) return '${formatNumber(n / 1e3, locale)}k';
-  if (n < 1e9) return '${formatNumber(n / 1e6, locale)}${nl ? ' mln' : 'M'}';
+  // The limits sit where rounding would otherwise give "1000k".
+  if (n < 999500) return '${formatNumber(n / 1e3, locale)}k';
+  if (n < 999500000) return '${formatNumber(n / 1e6, locale)}${nl ? ' mln' : 'M'}';
   return '${formatNumber(n / 1e9, locale)}${nl ? ' mld' : 'B'}';
 }
